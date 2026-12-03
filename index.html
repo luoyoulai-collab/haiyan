@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>海燕歌 · 今天也要开心呀</title>
+<style>
+:root{--gold:#ffd166;--ink:#f4f1ff;--mut:#b9b3d6}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#0d1230;color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif;overflow:hidden}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
+.top{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 12px) 16px 0;text-align:center;pointer-events:none}
+.date{font-size:12px;color:var(--mut);letter-spacing:.5px}
+h1{margin:6px 0 2px;font-size:clamp(22px,5.6vw,30px);font-weight:700;text-shadow:0 2px 12px rgba(0,0,0,.6)}
+.tag{display:inline-block;margin-top:6px;padding:3px 10px;border-radius:999px;font-size:12px;background:rgba(255,209,102,.15);color:var(--gold);border:1px solid rgba(255,209,102,.4)}
+.names{position:fixed;left:0;right:0;bottom:0;pointer-events:none}
+.names span{position:absolute;transform:translateX(-50%);font-size:13px;color:#fff;opacity:.85;text-shadow:0 1px 6px #000;white-space:nowrap}
+.panel{position:fixed;left:0;right:0;bottom:0;padding:12px 14px calc(env(safe-area-inset-bottom) + 12px);background:linear-gradient(to top,rgba(9,8,28,.96) 60%,rgba(9,8,28,0));display:flex;flex-direction:column;align-items:center;gap:10px}
+.lyrics{width:min(560px,100%);height:112px;overflow:hidden;text-align:center;position:relative}
+#line{position:absolute;left:0;right:0;top:36px;margin:0;font-size:clamp(20px,5.2vw,26px);line-height:1.4;font-weight:600;transition:opacity .25s,transform .25s;color:var(--ink);padding:0 8px}
+#line.cur{color:var(--gold);transform:scale(1.04)}
+#sub{position:absolute;left:0;right:0;top:80px;margin:0;font-size:13px;color:var(--mut);transition:opacity .25s}
+.btns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.btn{border:0;border-radius:999px;padding:12px 20px;font-size:15px;font-weight:600;color:#1b1b2f;background:var(--gold);box-shadow:0 4px 18px rgba(255,209,102,.35);cursor:pointer;font-family:inherit}
+.btn.ghost{background:rgba(255,255,255,.12);color:#fff;box-shadow:none}
+.btn:active{transform:scale(.96)}
+.hint{font-size:12px;color:var(--mut);text-align:center}
+#toast{position:fixed;left:50%;bottom:40%;transform:translateX(-50%);background:rgba(0,0,0,.75);color:#fff;padding:8px 14px;border-radius:10px;font-size:13px;opacity:0;transition:opacity .3s;pointer-events:none}
+#toast.on{opacity:1}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div class="top">
+  <div class="date" id="date"></div>
+  <h1 id="title">…</h1>
+  <div class="tag" id="style"></div>
+</div>
+<div class="names" id="names"></div>
+<div class="panel">
+  <div class="lyrics" id="lyr"><p id="line"></p><p id="sub"></p></div>
+  <div class="btns">
+    <button class="btn" id="play">▶ 点开听歌</button>
+    <button class="btn ghost" id="another">🔁 换一首</button>
+    <button class="btn ghost" id="share">🔗 分享</button>
+  </div>
+  <div class="hint">每天打开都是新的一首 · 牛儿和狗狗陪你一起蹦</div>
+</div>
+<div id="toast"></div>
+<script>
+(function(){
+'use strict';
+const __VER='1.0';
+/* ---------- 日期与随机 ---------- */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function hash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
+const now=new Date();
+const dstr=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
+const WD=['日','一','二','三','四','五','六'];
+document.getElementById('date').textContent=dstr+' 周'+WD[now.getDay()]+' · 海燕歌';
+let extra=+(localStorage.getItem('hy_extra')||0);
+if(localStorage.getItem('hy_date')!==dstr){extra=0;localStorage.setItem('hy_date',dstr);localStorage.setItem('hy_extra',0)}
+
+/* ---------- 歌词素材 ---------- */
+const STYLES=[
+ {n:'温暖民谣',bpm:96,wave:'triangle',hat:.08,kick:0,vib:0,pat:[[1,0,0,1,1,0,1,0],[1,0,1,0,1,0,0,1]]},
+ {n:'欢快儿歌',bpm:124,wave:'triangle',hat:.15,kick:.5,vib:0,pat:[[1,0,1,0,1,0,1,1],[1,1,0,1,1,0,1,0]]},
+ {n:'轻松说唱',bpm:104,wave:'square',hat:.22,kick:.9,vib:0,pat:[[1,1,0,1,1,1,0,1],[1,0,1,1,0,1,1,0]]},
+ {n:'热血摇滚',bpm:132,wave:'sawtooth',hat:.18,kick:1,vib:0,pat:[[1,0,1,0,1,0,1,0],[1,1,1,0,1,1,1,0]]},
+ {n:'东北小调',bpm:100,wave:'sine',hat:.06,kick:0,vib:5,pat:[[1,0,0,1,1,0,1,0],[1,0,1,0,0,1,1,0]]},
+ {n:'古风戏腔',bpm:90,wave:'sine',hat:.05,kick:0,vib:9,pat:[[1,0,0,1,0,0,1,0],[1,0,1,0,0,1,0,1]]}
+];
+const TITLES=['海燕今天不上班','牛儿踏燕飞','长点心的海燕','燕往高处飞','海燕呐，长点心','今天牛气冲天','槐花与海燕','一只叫海燕的牛','燕归来','海燕与汪','春末的海燕','牛角顶开乌云','腊月廿八的狗','牛狗二人转','海燕飞过油菜花'];
+const A=[
+ ['有个姑娘叫海燕','属牛偏又爱阳光','春夏之交生的她','笑起来像朵海棠'],
+ ['海燕生在立夏前','麦子青青槐花飘','属牛的人不发愁','一甩尾巴烦恼跑'],
+ ['一头小牛不耕田','不耕园来不耕山','春夏之交风正软','吹得海燕心里甜'],
+ ['海燕呐，你可长点心','心要长在春风里','春夏之交花开好','专门为你开一夏'],
+ ['别人属牛爱发倔','你的牛角往上翘','顶开乌云放晴日','心情立马就变好'],
+ ['春夏之交生海燕','带着蔷薇带着雨','雨停了就有彩虹','挂在你酒窝里'],
+ ['属牛的姑娘不愁','愁也只愁三分钟','剩下五十七分钟','拿来开心够不够'],
+ ['立夏的风穿花园','吹到海燕窗前边','说声姑娘别皱眉','你一皱眉花都蔫'],
+ ['海燕本是天上鸟','落地做人也有恼','恼过了就抬头看','烦恼过后是天晴'],
+ ['春夏之交生的娃','属相是牛不属马','牛有牛的小倔强','开心起来顶呱呱'],
+ ['别人家的海燕忙','迎着暴风雨飞翔','你这只海燕不一样','专挑好天气晒太阳']
+];
+const B=[
+ ['我属狗来你属牛','牛狗相遇成朋友','腊月廿八我出生','一落地就闻见肉'],
+ ['我属狗来你属牛','你的烦恼我来扛','腊月廿八生的我','生来就会汪汪汪'],
+ ['我生在腊月廿八','窗外飘雪屋里暖','属狗的人最忠诚','你不开心我不安'],
+ ['属狗的罗由来报到','摇着尾巴不吵闹','你若累了靠一靠','我的肩膀借你靠'],
+ ['属狗的生在腊月廿八','离过年只差两天啦','带着一身烟火气','来给海燕送朵花'],
+ ['腊月廿八雪轻轻','属狗的我来点灯','灯一亮你就看清','开心原来是这形状'],
+ ['你是海燕我是狗','天上地下一起走','你飞累了落我背','我驮着你到处遛'],
+ ['属牛的你别委屈','属狗的我在这里','汪汪两声烦恼跑','剩下全是好运气']
+];
+const C=[
+ ['海燕呐，长点心吧','心要往亮处瞧','今天的日子多好','值得你咧嘴笑一笑'],
+ ['海燕飞，牛儿壮','春夏之交有阳光','不管今天啥气象','你是自己的太阳'],
+ ['嘿海燕，别心烦','烦恼只有指甲盖那么点','把它弹到天边去','剩下全是好时间'],
+ ['嗨海燕，笑一个嘛','笑得像朵槐花','心情不好算个啥','有我陪你一起耍'],
+ ['海燕呐，别发愁','愁是一头小兽','你属牛你怕它吗','一角把它顶出门外头'],
+ ['海燕飞，牛儿行','春夏之交风轻轻','唱完这首小曲儿','心情立马就放晴'],
+ ['一二三四五六七','今天心情要变好','牛角顶开小乌云','阳光哗啦啦往下掉'],
+ ['让暴风雨来得更猛烈些吧','那是别人家的海燕','你这只海燕不一样','专挑好天气飞翔']
+];
+const OUTRO=['——罗由来，唱给胡海燕','——属狗的，唱给属牛的','——腊月廿八的雪，唱给春夏之交的风','——牛年牛月牛日都要开心','——今天也要牛气冲天呀'];
+
+let song=null;
+function makeSong(){
+  const rnd=mulberry32(hash(dstr+'#'+extra));
+  const pick=a=>a[Math.floor(rnd()*a.length)];
+  const st=pick(STYLES);
+  const lines=[];
+  pick(A).forEach(l=>lines.push({t:l,s:0}));
+  pick(C).forEach(l=>lines.push({t:l,s:1}));
+  pick(B).forEach(l=>lines.push({t:l,s:0}));
+  pick(C).forEach(l=>lines.push({t:l,s:1}));
+  lines.push({t:pick(OUTRO),s:2});
+  song={style:st,title:pick(TITLES),lines,rnd};
+  document.getElementById('title').textContent='《'+song.title+'》';
+  document.getElementById('style').textContent=st.n+' · '+st.bpm+' BPM';
+  buildMusic();
+}
+
+/* ---------- 音乐合成 ---------- */
+const SCALE=[0,2,4,7,9,12,14,16];
+let ac=null,master=null,noiseBuf=null,t0=0,playing=false;
+function ctx(){ if(!ac){ ac=new (window.AudioContext||window.webkitAudioContext)(); master=ac.createGain(); master.gain.value=.6;
+  const comp=ac.createDynamicsCompressor(); master.connect(comp); comp.connect(ac.destination);
+  const len=Math.floor(ac.sampleRate*.3),b=ac.createBuffer(1,len,ac.sampleRate),d=b.getChannelData(0); for(let i=0;i<len;i++)d[i]=Math.random()*2-1; noiseBuf=b; }
+  if(ac.state==='suspended')ac.resume(); return ac; }
+let notes=[];
+function buildMusic(){
+  const st=song.style,rnd=song.rnd,beat=60/st.bpm,bar=4*beat;
+  const roots=[0,7,9,5];
+  notes=[];
+  let deg=2+Math.floor(rnd()*3);
+  const N=song.lines.length;
+  for(let b=0;b<N;b++){
+    const chord=roots[b%4], pat=st.pat[Math.floor(rnd()*st.pat.length)], last=(b===N-1);
+    const chordTones=[0,2,4].map(x=>(x+(chord===7?3:chord===9?5:chord===5?1:0))%5);
+    for(let i=0;i<8;i++){
+      if(!pat[i])continue; if(last&&i>=3)continue; if(i>=6&&rnd()<.5)continue;
+      const onBeat=i%2===0;
+      if(onBeat){ if(rnd()<.6){ deg=chordTones[Math.floor(rnd()*3)]+(deg>5?5:0);} else deg+=Math.floor(rnd()*3)-1; }
+      else deg+=Math.floor(rnd()*3)-1;
+      if(deg<0)deg=1; if(deg>7)deg=6;
+      notes.push({t:b*bar+i*beat/2,midi:72+SCALE[deg],dur:(i===4?beat*1.2:beat*.45),v:i%4===0?1:.8});
+    }
+  }
+  for(let b=0;b<N;b++){ const chord=roots[b%4]; const r=(st.kick>=.5)?[0,1,2,3]:[0,2];
+    r.forEach(i=>notes.push({t:b*bar+i*beat,midi:48+chord,dur:beat*.9,bass:1})); }
+  song.beat=beat; song.bar=bar; song.total=N*bar+beat;
+}
+function midiF(m){return 440*Math.pow(2,(m-69)/12)}
+function play(){
+  const c=ctx(),st=song.style;
+  const t=c.currentTime+.15; t0=t; const endT=t+song.total;
+  const lp=c.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=st.wave==='sawtooth'?1800:st.wave==='square'?2500:6000; lp.connect(master);
+  let lfo=null,lg=null; if(st.vib){lfo=c.createOscillator(); lg=c.createGain(); lfo.frequency.value=5.5; lg.gain.value=st.vib; lfo.connect(lg); lfo.start(t); lfo.stop(endT+1);}
+  notes.forEach(n=>{
+    const o=c.createOscillator(),g=c.createGain(); o.type=n.bass?'sine':st.wave; o.frequency.setValueAtTime(midiF(n.midi),t+n.t);
+    if(lfo&&!n.bass)lg.connect(o.frequency);
+    const v=n.bass?.35:(n.v||.8)*.22, d=n.dur;
+    g.gain.setValueAtTime(0,t+n.t); g.gain.linearRampToValueAtTime(v,t+n.t+.02); g.gain.exponentialRampToValueAtTime(v*.35,t+n.t+.12); g.gain.setValueAtTime(v*.35,t+n.t+d); g.gain.linearRampToValueAtTime(0,t+n.t+d+.08);
+    o.connect(g); g.connect(n.bass?master:lp); o.start(t+n.t); o.stop(t+n.t+d+.1);
+  });
+  const beats=Math.floor(song.total/song.beat);
+  for(let i=0;i<beats;i++){
+    const bt=t+i*song.beat;
+    if(st.hat&&(i%2===1||st.n.indexOf('说唱')>=0)){ const s=c.createBufferSource(); s.buffer=noiseBuf; const bp=c.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=7000; const g2=c.createGain(); g2.gain.setValueAtTime(st.hat,bt); g2.gain.exponentialRampToValueAtTime(.001,bt+.06); s.connect(bp); bp.connect(g2); g2.connect(master); s.start(bt); s.stop(bt+.08); }
+    if(st.kick&&(i%2===0)){ const o=c.createOscillator(),g2=c.createGain(); o.frequency.setValueAtTime(150,bt); o.frequency.exponentialRampToValueAtTime(45,bt+.12); g2.gain.setValueAtTime(st.kick*.6,bt); g2.gain.exponentialRampToValueAtTime(.001,bt+.18); o.connect(g2); g2.connect(master); o.start(bt); o.stop(bt+.2); }
+  }
+  playing=true; playBtn.textContent='⏸ 暂停';
+}
+function stop(){ if(ac){ try{ac.close()}catch(e){} ac=null; } playing=false; }
+
+/* ---------- UI ---------- */
+const playBtn=document.getElementById('play');
+playBtn.addEventListener('click',()=>{ if(playing){ stop(); playBtn.textContent='▶ 继续唱'; } else play(); });
+document.getElementById('another').addEventListener('click',()=>{ stop(); extra++; localStorage.setItem('hy_extra',extra); makeSong(); playBtn.textContent='▶ 点开听歌'; toast('换了一首：《'+song.title+'》'); });
+document.getElementById('share').addEventListener('click',async()=>{ const u=location.origin+location.pathname; try{ if(navigator.share){ await navigator.share({title:'海燕歌',text:'今天也要开心呀',url:u}); return;} await navigator.clipboard.writeText(u); toast('链接已复制，发给她吧'); }catch(e){ toast('复制失败，长按地址栏复制'); } });
+function toast(s){ const el=document.getElementById('toast'); el.textContent=s; el.classList.add('on'); clearTimeout(el._t); el._t=setTimeout(()=>el.classList.remove('on'),1800); }
+const lineEl=document.getElementById('line'),subEl=document.getElementById('sub');
+let curIdx=-1;
+function updLyrics(){
+  if(!playing){ if(curIdx!==-1){curIdx=-1; lineEl.className=''; lineEl.textContent='今天也要开心呀，海燕'; subEl.textContent='点「听歌」，牛儿和狗狗给你唱'; } return; }
+  const tt=ac.currentTime-t0, b=Math.max(0,Math.floor(tt/song.bar)), n=song.lines.length;
+  const i=Math.min(n-1,b);
+  if(i!==curIdx){ curIdx=i; lineEl.className='cur'; lineEl.textContent=song.lines[i].t; subEl.textContent=song.lines[i].s===1?'♪ 副歌 · 一起摇':song.lines[i].s===2?'':'♪ 主歌'; }
+  if(tt>song.total+.3){ playing=false; playBtn.textContent='▶ 再听一遍'; }
+}
+
+/* ---------- 粒子人形 ---------- */
+const cv=document.getElementById('cv'),g=cv.getContext('2d');
+let W=0,H=0,dpr=1,parts=[],confetti=[],H0=0,namesY=0;
+function drawHer(c,s){
+  const e=(cx,cy,rx,ry,col)=>{c.fillStyle=col;c.beginPath();c.ellipse(cx*s,cy*s,rx*s,ry*s,0,0,7);c.fill()};
+  const rr=(x,y,w,h,r,col)=>{c.fillStyle=col;const R=r*s;c.beginPath();c.moveTo(x*s+R,y*s);c.arcTo((x+w)*s,y*s,(x+w)*s,(y+h)*s,R);c.arcTo((x+w)*s,(y+h)*s,x*s,(y+h)*s,R);c.arcTo(x*s,(y+h)*s,x*s,y*s,R);c.arcTo(x*s,y*s,(x+w)*s,y*s,R);c.fill()};
+  const arm=(x1,y1,x2,y2)=>{c.strokeStyle='#e9e2d2';c.lineWidth=.09*s;c.lineCap='round';c.beginPath();c.moveTo(x1*s,y1*s);c.lineTo(x2*s,y2*s);c.stroke()};
+  return {
+    legL:[()=>{rr(-.17,-.34,.13,.34,.04,'#6b7fa3'); e(-.105,0,.08,.03,'#f3f3f3')}],
+    legR:[()=>{rr(.04,-.34,.13,.34,.04,'#6b7fa3'); e(.105,0,.08,.03,'#f3f3f3')}],
+    torso:[()=>{e(0,-.52,.22,.23,'#e9e2d2'); e(0,-.40,.24,.12,'#efe8da'); rr(-.06,-.74,.12,.08,.03,'#d9c9b4'); e(-.11,-.50,.05,.03,'#cbb89f'); e(-.12,-.56,.05,.03,'#cbb89f')}],
+    head:[()=>{e(0,-.86,.105,.11,'#f3d3c0'); c.fillStyle='#2a2320'; c.beginPath(); c.ellipse(0,-.90*s,.112*s,.10*s,0,Math.PI,0); c.fill(); e(0,-.985,.055,.045,'#2a2320'); e(-.04,-.87,.014,.014,'#2a2320'); e(.04,-.87,.014,.014,'#2a2320'); e(0,-.815,.03,.012,'#c0392b'); e(-.095,-.86,.02,.03,'#2a2320'); e(.095,-.86,.02,.03,'#2a2320')}],
+    armR:[()=>{arm(.19,-.66,.29,-.78); e(.30,-.86,.035,.035,'#f3d3c0'); c.strokeStyle='#f3d3c0'; c.lineWidth=.02*s; c.beginPath(); c.moveTo(.29*s,-.87*s); c.lineTo(.27*s,-.94*s); c.moveTo(.32*s,-.87*s); c.lineTo(.34*s,-.94*s); c.stroke(); e(.26,-.82,.03,.02,'#f7c6cf')}],
+    armL:[()=>{arm(-.19,-.66,-.27,-.46); e(-.27,-.44,.035,.035,'#f3d3c0')}],
+    flow:[()=>{c.strokeStyle='#3f6b3a'; c.lineWidth=.012*s; [[-.27,-.44,-.38,-1.25],[-.27,-.44,-.18,-1.30],[-.27,-.44,-.02,-1.18],[-.27,-.44,-.30,-1.38],[-.27,-.44,.05,-1.02]].forEach(l=>{c.beginPath(); c.moveTo(l[0]*s,l[1]*s); c.lineTo(l[2]*s,l[3]*s); c.stroke();}); [[-.38,-1.25,.05],[-.18,-1.30,.055],[-.02,-1.18,.05],[-.30,-1.38,.05],[.05,-1.02,.045],[-.22,-1.05,.04],[-.40,-1.05,.04]].forEach(f=>e(f[0],f[1],f[2],f[2]*.75,'#d7263d'))}]
+  };
+}
+function drawHim(c,s){
+  const e=(cx,cy,rx,ry,col)=>{c.fillStyle=col;c.beginPath();c.ellipse(cx*s,cy*s,rx*s,ry*s,0,0,7);c.fill()};
+  const rr=(x,y,w,h,r,col)=>{c.fillStyle=col;const R=r*s;c.beginPath();c.moveTo(x*s+R,y*s);c.arcTo((x+w)*s,y*s,(x+w)*s,(y+h)*s,R);c.arcTo((x+w)*s,(y+h)*s,x*s,(y+h)*s,R);c.arcTo(x*s,(y+h)*s,x*s,y*s,R);c.arcTo(x*s,y*s,(x+w)*s,y*s,R);c.fill()};
+  const arm=(x1,y1,x2,y2)=>{c.strokeStyle='#2a4a9c';c.lineWidth=.11*s;c.lineCap='round';c.beginPath();c.moveTo(x1*s,y1*s);c.lineTo(x2*s,y2*s);c.stroke(); c.strokeStyle='#e8ecef'; c.lineWidth=.06*s; c.beginPath(); c.moveTo((x1+Math.sign(x1)*.01)*s,(y1+.02)*s); c.lineTo(x2*s,(y2+.02)*s); c.stroke()};
+  return {
+    legL:[()=>{rr(-.21,-.36,.18,.36,.05,'#1c1c22'); e(-.12,0,.09,.035,'#f5f5f5')}],
+    legR:[()=>{rr(.03,-.36,.18,.36,.05,'#1c1c22'); e(.12,0,.09,.035,'#f5f5f5')}],
+    torso:[()=>{e(0,-.50,.29,.22,'#2a4a9c'); e(0,-.70,.25,.16,'#2a4a9c'); e(0,-.62,.24,.12,'#3458b3'); e(0,-.86,.07,.03,'#8a1c1c'); e(-.12,-.62,.03,.02,'#f1f1f1')}],
+    head:[()=>{e(0,-.93,.11,.11,'#e8c3a8'); c.fillStyle='#1a1512'; c.beginPath(); c.ellipse(0,-.965*s,.115*s,.095*s,0,Math.PI,0); c.fill(); c.strokeStyle='#111'; c.lineWidth=.012*s; c.beginPath(); c.arc(-.045*s,-.93*s,.036*s,0,7); c.moveTo(-.009*s,-.93*s); c.lineTo(.009*s,-.93*s); c.stroke(); c.beginPath(); c.arc(.045*s,-.93*s,.036*s,0,7); c.stroke(); e(0,-.865,.025,.01,'#7a3b2e')}],
+    armL:[()=>arm(-.23,-.72,-.31,-.48)],
+    armR:[()=>arm(.23,-.72,.31,-.48)]
+  };
+}
+const PIV_H={legL:[0,0],legR:[0,0],torso:[0,-.34],head:[0,-.74],armR:[.19,-.66],armL:[-.19,-.66],flow:[-.27,-.44]};
+const PIV_M={legL:[0,0],legR:[0,0],torso:[0,-.36],head:[0,-.82],armL:[-.23,-.72],armR:[.23,-.72]};
+let figures=[];
+function build(){
+  dpr=Math.min(2,window.devicePixelRatio||1); W=innerWidth; H=innerHeight; cv.width=W*dpr; cv.height=H*dpr; g.setTransform(dpr,0,0,dpr,0,0);
+  H0=Math.min(W*.44,(H-260-125)/1.45);
+  const gap=Math.min(W*.3,H0*.75);
+  const baseY=Math.min(H*.70,H-260);
+  parts=[];
+  figures=[{who:'her',cx:W/2-gap/2-H0*.12,draw:drawHer,piv:PIV_H},{who:'him',cx:W/2+gap/2+H0*.12,draw:drawHim,piv:PIV_M}];
+  const S=H0, step=Math.max(4,Math.round(S/75));
+  const off=document.createElement('canvas'); off.width=Math.ceil(S*1.6); off.height=Math.ceil(S*1.6); const oc=off.getContext('2d',{willReadFrequently:true});
+  figures.forEach(f=>{
+    const P=f.draw(oc,S);
+    Object.keys(P).forEach(k=>{
+      oc.setTransform(1,0,0,1,0,0); oc.clearRect(0,0,off.width,off.height);
+      oc.save(); oc.translate(S*.8,S*1.5); P[k][0](); oc.restore();
+      const img=oc.getImageData(0,0,off.width,off.height).data;
+      const pv=f.piv[k];
+      for(let y=0;y<off.height;y+=step)for(let x=0;x<off.width;x+=step){
+        const i=((y+Math.floor(step/2))*off.width+(x+Math.floor(step/2)))*4;
+        if(img[i+3]>120){ parts.push({f:f.who,cx:f.cx,baseY,lx:(x+step/2-S*.8)/S-pv[0],ly:(y+step/2-S*1.5)/S-pv[1],piv:pv,col:'rgb('+img[i]+','+img[i+1]+','+img[i+2]+')',ph:Math.random()*6.28,r:Math.random()}); }
+      }
+    });
+  });
+  namesY=baseY+12;
+  const nm=document.getElementById('names'); nm.innerHTML='';
+  figures.forEach((f,i)=>{ const s=document.createElement('span'); s.style.left=f.cx+'px'; s.style.top=namesY+'px'; s.textContent=i?'由来 · 属狗 🐕':'海燕 · 属牛 🐂'; nm.appendChild(s); });
+}
+let lastT=performance.now();
+function frame(t){
+  requestAnimationFrame(frame);
+  const dt=Math.min(.05,(t-lastT)/1000); lastT=t; const ts=t/1000;
+  let beat=0,e=0,chorus=false;
+  if(playing&&ac){ let st=ac.currentTime-t0; if(st<0)st=0; beat=st/song.beat; e=Math.max(0,1-(beat%1)/.6); const bi=Math.floor(st/song.bar); chorus=song.lines[bi]&&song.lines[bi].s===1; }
+  else { beat=ts*.9; e=.25; }
+  const amp=playing?1:.35;
+  const gr=g.createLinearGradient(0,0,0,H); gr.addColorStop(0,'#0d1230'); gr.addColorStop(1,'#241040'); g.fillStyle=gr; g.fillRect(0,0,W,H);
+  g.fillStyle='rgba(255,255,255,.35)'; for(let i=0;i<60;i++){ const x=(i*97.3)%W,y=(i*53.7)%(H*.6); g.globalAlpha=.2+.25*Math.sin(ts*1.5+i); g.fillRect(x,y,1.5,1.5);} g.globalAlpha=1;
+  const gy=parts.length?parts[0].baseY+8:H*.7;
+  g.fillStyle='rgba(255,209,102,'+(.06+e*.12*amp)+')'; g.beginPath(); g.ellipse(W/2,gy,W*.45,18,0,0,7); g.fill();
+  const A1=amp*(chorus?1.6:1);
+  parts.forEach(p=>{
+    let ang=0;
+    if(p.piv===PIV_H.armR||p.piv===PIV_M.armR) ang=Math.sin(beat*Math.PI+1)*.45*A1;
+    else if(p.piv===PIV_H.armL||p.piv===PIV_M.armL) ang=Math.sin(beat*Math.PI+1)*.12*A1;
+    else if(p.piv===PIV_H.flow) ang=Math.sin(beat*Math.PI+.8)*.3*A1;
+    else if(p.piv[1]<-.7) ang=(p.f==='her'?-1:1)*e*.14*A1;
+    else if(p.piv[1]<-.3) ang=Math.sin(beat*Math.PI*.5)*.05*A1;
+    const sway=Math.sin(beat*Math.PI*.5+(p.f==='her'?0:2.2))*.07*A1;
+    const bob=-e*H0*.05*A1*(p.f==='her'?1:.8);
+    const cs=Math.cos(sway),sn=Math.sin(sway);
+    let lx=p.lx,ly=p.ly;
+    if(ang){ const ca=Math.cos(ang),sa=Math.sin(ang); const nx=lx*ca-ly*sa,ny=lx*sa+ly*ca; lx=nx; ly=ny; }
+    lx+=p.piv[0]; ly+=p.piv[1];
+    let tx=p.cx+(lx*cs-ly*sn)*H0, ty=p.baseY+bob+(lx*sn+ly*cs)*H0;
+    const j=playing?e*A1*4:1.2; tx+=Math.sin(ts*4+p.ph)*j; ty+=Math.cos(ts*3.3+p.ph)*j;
+    if(p.x===undefined){p.x=tx;p.y=ty;p.vx=0;p.vy=0;}
+    p.vx+=(tx-p.x)*.08; p.vy+=(ty-p.y)*.08; p.vx*=.82; p.vy*=.82; p.x+=p.vx; p.y+=p.vy;
+    g.fillStyle=p.col; const sz=2.6+p.r*1.4; g.fillRect(p.x-sz/2,p.y-sz/2,sz,sz);
+  });
+  const hx=W/2,hy=gy-H0*.78+Math.sin(ts*2)*6,hs=(9+e*9*amp);
+  g.fillStyle='rgba(255,93,115,.9)'; g.beginPath(); g.moveTo(hx,hy+hs*.6); g.bezierCurveTo(hx-hs*1.3,hy-hs*.3,hx-hs*.6,hy-hs*1.1,hx,hy-hs*.3); g.bezierCurveTo(hx+hs*.6,hy-hs*1.1,hx+hs*1.3,hy-hs*.3,hx,hy+hs*.6); g.fill();
+  if(playing&&chorus&&Math.random()<.3) confetti.push({x:Math.random()*W,y:-10,vx:(Math.random()-.5)*40,vy:60+Math.random()*60,r:Math.random()*6,va:(Math.random()-.5)*6,c:['#ff5d73','#ffd166','#6ee7ff','#b3f0a0'][Math.floor(Math.random()*4)],life:6});
+  confetti=confetti.filter(c=>c.life>0&&c.y<H+20);
+  confetti.forEach(c=>{c.life-=dt;c.x+=c.vx*dt+Math.sin(ts*3+c.r)*.5;c.y+=c.vy*dt;c.r+=c.va*dt; g.save(); g.translate(c.x,c.y); g.rotate(c.r); g.fillStyle=c.c; g.globalAlpha=Math.min(1,c.life); g.fillRect(-3,-2,6,4); g.restore();}); g.globalAlpha=1;
+  updLyrics();
+}
+addEventListener('resize',()=>{build();});
+makeSong(); build(); requestAnimationFrame(frame);
+updLyrics(); lineEl.textContent='今天也要开心呀，海燕'; subEl.textContent='点「听歌」，牛儿和狗狗给你唱';
+window.__VER=__VER; window.__song=song; window.__parts=parts;
+})();
+</script>
+</body>
+</html>
