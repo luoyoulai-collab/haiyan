@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>海燕歌 · 海燕天天开心</title>
+<title>海燕歌 · 今天也要开心呀</title>
 <style>
 :root{--gold:#ffd166;--ink:#f4f1ff;--mut:#b9b3d6}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -17,16 +17,15 @@ h1{margin:6px 0 2px;font-size:clamp(22px,5.6vw,30px);font-weight:700;text-shadow
 .names span{position:absolute;transform:translateX(-50%);font-size:13px;color:#fff;opacity:.85;text-shadow:0 1px 6px #000;white-space:nowrap}
 .panel{position:fixed;left:0;right:0;bottom:0;padding:12px 14px calc(env(safe-area-inset-bottom) + 12px);background:linear-gradient(to top,rgba(9,8,28,.96) 60%,rgba(9,8,28,0));display:flex;flex-direction:column;align-items:center;gap:10px}
 .lyrics{width:min(560px,100%);height:112px;overflow:hidden;text-align:center;position:relative}
-#line{position:absolute;left:0;right:0;top:28px;margin:0;font-size:clamp(19px,5vw,26px);line-height:1.4;font-weight:600;transition:opacity .25s,transform .25s;color:var(--ink);padding:0 8px}
+#line{position:absolute;left:0;right:0;top:36px;margin:0;font-size:clamp(20px,5.2vw,26px);line-height:1.4;font-weight:600;transition:opacity .25s,transform .25s;color:var(--ink);padding:0 8px}
 #line.cur{color:var(--gold);transform:scale(1.04)}
-#sub{position:absolute;left:0;right:0;top:76px;margin:0;font-size:13px;color:var(--mut);transition:opacity .25s;padding:0 12px}
-#sub b{color:#fff;font-weight:500}
+#sub{position:absolute;left:0;right:0;top:80px;margin:0;font-size:13px;color:var(--mut);transition:opacity .25s}
 .btns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 .btn{border:0;border-radius:999px;padding:12px 20px;font-size:15px;font-weight:600;color:#1b1b2f;background:var(--gold);box-shadow:0 4px 18px rgba(255,209,102,.35);cursor:pointer;font-family:inherit}
 .btn.ghost{background:rgba(255,255,255,.12);color:#fff;box-shadow:none}
 .btn:active{transform:scale(.96)}
 .hint{font-size:12px;color:var(--mut);text-align:center}
-#toast{position:fixed;left:50%;bottom:40%;transform:translateX(-50%);background:rgba(0,0,0,.75);color:#fff;padding:8px 14px;border-radius:10px;font-size:13px;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
+#toast{position:fixed;left:50%;bottom:40%;transform:translateX(-50%);background:rgba(0,0,0,.75);color:#fff;padding:8px 14px;border-radius:10px;font-size:13px;opacity:0;transition:opacity .3s;pointer-events:none}
 #toast.on{opacity:1}
 </style>
 </head>
@@ -45,13 +44,13 @@ h1{margin:6px 0 2px;font-size:clamp(22px,5.6vw,30px);font-weight:700;text-shadow
     <button class="btn ghost" id="another">🔁 换一首</button>
     <button class="btn ghost" id="share">🔗 分享</button>
   </div>
-  <div class="hint">每天打开都是新的一首 · 海燕天天开心</div>
+  <div class="hint">每天打开都是新的一首 · 牛儿和狗狗陪你一起蹦</div>
 </div>
 <div id="toast"></div>
 <script>
 (function(){
 'use strict';
-const __VER='2.0';
+const __VER='1.1';
 /* ---------- 日期与随机 ---------- */
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function hash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
@@ -61,120 +60,117 @@ const WD=['日','一','二','三','四','五','六'];
 document.getElementById('date').textContent=dstr+' 周'+WD[now.getDay()]+' · 海燕歌';
 let extra=+(localStorage.getItem('hy_extra')||0);
 if(localStorage.getItem('hy_date')!==dstr){extra=0;localStorage.setItem('hy_date',dstr);localStorage.setItem('hy_extra',0)}
-const syl=s=>(s.match(/\p{Script=Han}/gu)||[]).length;
 
-/* ---------- 歌词库：只夸她、带她玩、祝她开心 ---------- */
-const P={praise:{},scene:{},wish:{},call:{}};
-P.praise[3]='真可爱,真好看,真厉害,你最棒,你最好,好漂亮,好温柔,好善良,好能干,小仙女,小可爱,小太阳,开心果,万人迷,宝贝呀,顶呱呱,人见人爱,闪闪发光';
-P.praise[4]='你真可爱,你真好看,你真厉害,你真温柔,你真善良,你真能干,你真漂亮,你真棒呀,你最棒啦,你最好啦,超级可爱,超级好看,超级厉害,人人都爱,可爱到家,棒到飞起,优秀极了,好看极了,温柔极了';
-P.praise[5]='你是我的宝,你比花好看,你是小太阳,你笑起来甜,你眼里有光,你心地善良,你温柔漂亮,你勤劳勇敢,你聪明伶俐,你是开心果,你是万人迷,你是宝贝呀,你是仙女呀,你好可爱呀,你好厉害呀,天生就可爱,可爱又善良,温柔又大方,漂亮又能干,聪明又勇敢,笑起来真甜,眼睛会说话,心里有片海,名字里有海';
-P.praise[6]='你真的好可爱,你真的很优秀,你笑起来真甜,你眼睛像星星,你比花儿好看,你是个小太阳,你温柔又厉害,你善良又能干,你是最亮的星,你比糖果还甜,你心里住着光,你是我的宝贝,你是人间宝藏,你的笑像春天,你名字里有海,你的心里有海,你是人见人爱,你是大家的宝,你是可爱本人,你是温柔本人,怎么这么可爱,怎么这么好看,怎么这么厉害,见了你就喜欢,你的眼睛会笑,你的酒窝很甜,你的声音好听,你的笑容很暖,你的心地很好,你是最棒的人,你是优秀的人,棒得不得了呀,可爱得冒泡呀,好看得发光呀';
-P.praise[7]='海燕呀你真可爱,海燕呀你真厉害,海燕呀你真漂亮,海燕呀你真温柔,海燕呀你真能干,海燕呀你真善良,海燕是开心宝贝,海燕是大家的宝,你笑起来像春天,你的眼里有星星,你的心里有太阳,你的名字有大海,你的笑容最灿烂,你比夏天的花美,你比春天的风软,你比糖果还要甜,你比星星还要亮,你比海燕飞得高,你是人间小太阳,你是开心小宝贝,你是人间小美好,今天的你真好看,今天的你最闪耀,今天的你超厉害,今天的你值得夸,今天的你闪闪亮,你值得一切美好,怎么夸你都不够,夸你夸到心坎上,你一微笑春天到,你一出现天就晴,阳光偏爱你的脸,春天喜欢你的笑,全世界都在爱你,生活对你眨眨眼,世界对你笑一笑';
-P.praise[8]='海燕呀海燕你真好,海燕呀海燕你真棒,你是那么可爱的人,你是那么温柔的人,你是那么厉害的人,你是那么善良的人,你是那么漂亮的人,你笑起来真好看呀,你眼睛里有小星星,你心里住着小太阳,你的名字里藏着海,你的笑容像春天呀,今天的你格外好看,今天的你格外闪耀,这个世界因为有你,这个春天因为有你,变得格外明亮温柔,全世界都要夸夸你,谁见了你都想夸你,你是人间的小美好,你是行走的开心果,你是被阳光偏爱的,怎么会有你这么好,好得让人想唱歌呀';
-P.praise[9]='海燕呀你真的很可爱,海燕呀你真的很漂亮,海燕呀你笑起来真甜,海燕呀你是我的宝贝,海燕呀你比花儿还美,海燕呀你是人间宝藏,海燕呀你是最棒的人,你笑起来像春天的花,你的眼睛像星星一样,你是那么温柔可爱呀,你比夏天的西瓜还甜,你比冬天的太阳还暖';
-P.scene[3]='看大海,去赶海,踩浪花,吹海风,看晚霞,数星星,晒太阳,唱首歌,跳个舞,吃糖果,喝奶茶,去旅行,放风筝,看日落,逛沙滩,捡贝壳,坐轮船,去远方,手拉手,肩并肩,转圈圈,比个心,笑一笑,出来玩,走一走,看一看,闻花香,看云去,追蝴蝶,踩水花,堆城堡,吃西瓜,冰淇淋,看月亮,等日出,看彩虹,坐秋千';
-P.scene[4]='去看大海,去踩浪花,去吹海风,去看晚霞,去数星星,去晒太阳,去放风筝,去捡贝壳,去逛沙滩,去看日落,去看月亮,去看彩虹,去吃西瓜,去吃甜筒,去喝奶茶,去旅行呀,一起唱歌,一起跳舞,一起大笑,一起看海,一起踩浪,一起追风,一起赶海,一起野餐,手拉着手,肩并着肩,走走走呀,跑跑跳跳,唱唱跳跳,大海在喊,浪花招手,海风轻轻,云朵慢慢,太阳暖暖,星星闪闪,月亮弯弯,沙滩软软,贝壳亮亮,晚霞红红,花儿香香';
-P.scene[5]='带你去看海,陪你去吹风,陪你看云去,请你吃甜筒,陪你看星星,陪你看月亮,陪你去踩浪,带你去远方,大海在等你,浪花在招手,海风轻轻吹,沙滩软绵绵,贝壳亮晶晶,晚霞红彤彤,星星眨眨眼,月亮弯又弯,云朵棉花糖,太阳暖洋洋,花儿香又香,海鸥飞过来,灯塔亮起来,轮船呜呜叫,我们去赶海,我们去看海,我们去旅行,我们去野餐,一起去踩浪,一起去追风,一起看日落,一起数星星,一起吹海风,一起放风筝,一起捡贝壳,一起堆城堡,一起吃西瓜,一起吃甜筒,一起喝奶茶,一起唱唱歌,一起跳跳舞,手拉手转圈,肩并肩看海';
-P.scene[6]='我带你去看海,陪你去吹吹风,带你去晒太阳,陪你看日落呀,带你去踩浪花,一起去追晚霞,给你唱首歌呀,牵你去看星星,带你去逛沙滩,一起去赶海呀,我们去旅行呀,我们去野餐呀,我们去放风筝,我们去捡贝壳,我们去堆城堡,我们去吃西瓜,我们去吃甜筒,我们去喝奶茶,我们去荡秋千,我们去坐轮船,我们去看彩虹,我们去等日出,大海在等你呀,浪花在招手呀,海风轻轻吹呀,沙滩软绵绵呀,贝壳亮晶晶呀,晚霞红彤彤呀,星星眨眨眼呀,月亮弯弯的呀,云朵像棉花糖,太阳暖洋洋的,花儿香香的呀,海鸥飞过头顶,灯塔亮在前方,轮船呜呜地叫,手拉手转圈圈,肩并肩看大海';
-P.scene[7]='我带你去看大海,我带你去踩浪花,我带你去追晚霞,我带你去逛沙滩,我陪你去吹海风,我请你吃冰淇淋,我给你唱一首歌,我们一起去赶海,我们一起去看海,我们一起晒太阳,我们一起去旅行,我们一起去野餐,海风吹过你脸庞,浪花亲亲你脚丫,沙滩软软像棉花,海鸥飞过头顶上,贝壳藏着小秘密,灯塔亮在你前方,大海说它很爱你,蓝天说它很想你,星星为你眨眨眼,月亮为你唱首歌,云朵为你变魔术,太阳为你亮堂堂,春天为你开的花,夏天为你遮太阳,秋天为你结果子,冬天为你下场雪,跟我一起去赶海,跟我一起去看海,跟我去踩踩浪花,跟我去吹吹海风,跟我去看看晚霞,跟我去数数星星,肩并肩走在沙滩,光着脚丫踩浪花,提着小桶去赶海,拿着风筝去追风,抱着西瓜看日落,举着甜筒看晚霞';
-P.scene[8]='跟我一起去海边吧,跟我一起去看夕阳,跟我一起去吹吹风,跟我一起去看星星,我们一起去踩浪花,我们一起去追晚霞,我们一起去吃甜筒,我们一起去赶海吧,我们一起去放风筝,我们一起去逛沙滩,我们一起去吃火锅,我们一起去喝奶茶,我们一起去捡贝壳吧,我们一起去堆城堡吧,我们手拉手去看大海,我们肩并肩走在沙滩,大海听说你要来玩,蓝天听说你要出来,浪花听说你要来玩,海风听说你要开心,星星排队为你眨眼,月亮特意为你圆了,云朵偷偷为你变样,太阳特意为你早起,今天我们一起出发,光脚丫去踩浪花吧,提着小桶去赶海吧,抱着西瓜坐沙滩上,吹着海风数星星呀';
-P.wish[3]='要开心,天天乐,笑哈哈,好运气,心情好,事事顺,万事顺,没烦恼,好梦来,好运来,开心心,甜丝丝,美滋滋,乐悠悠,喜洋洋,暖洋洋,亮晶晶,甜蜜蜜';
-P.wish[4]='天天开心,天天快乐,天天可爱,天天顺利,事事顺心,万事如意,心想事成,好梦成真,烦恼走开,乌云散开,好运快来,笑口常开,平安喜乐,健健康康,快快乐乐,开开心心,甜甜蜜蜜,顺顺利利,好运连连,幸福满满,快乐加倍,好运加倍,心情美美,日子甜甜';
-P.wish[5]='天天都开心,天天笑哈哈,好运天天有,烦恼都走开,乌云都散开,心里亮堂堂,日子甜又香,开心每一天,心情天天好,好运天天来,幸福天天在,快乐不缺席,好梦夜夜来,平安又喜乐,事事都顺心,万事都如意,心想事就成,梦想都成真,笑口常常开,烦恼不上门,忧愁不找你,开心不重样,快乐不打烊,日子甜如蜜,生活美如画,心情放个假,幸福在路上,好运在路上,美好在路上';
-P.wish[6]='开心心每一天,烦恼统统走开,好运天天跟着,每天笑口常开,日子甜甜蜜蜜,心情美美哒呀,梦里都是糖呀,天天开开心心,平安又喜乐呀,事事都顺心呀,万事都如意呀,笑得像朵花呀,开心得像小孩,快乐永不打烊,阳光洒满心房,心情放个长假,把烦恼晒一晒,把快乐装口袋,把烦恼扔海里,让海风带走愁,让浪花亲亲你,让星星眨眨眼,让月亮陪你玩,让沙滩接住你,让晚霞染红天,让好运追上你,让笑容挂脸上,让歌声飘好远,让日子甜起来,让心情飞起来,祝你天天开心,祝你天天快乐,祝你天天可爱,祝你事事顺心,祝你好运连连,祝你笑口常开,祝你美梦成真,愿你天天开心,愿你夜夜好梦,愿你眼里有光,愿你心里有海,愿你被爱包围,愿你被宠爱着,愿你无忧无虑,愿你笑得灿烂,愿你天天灿烂,好运正在路上,幸福就在前方,美好刚刚开始,快乐马上就到,幸福立刻出发,好事马上发生,今天心情放晴,今天好运爆棚,今天超级顺利,今天心情很好,今天开心加倍,烦恼今天放假,忧愁今天休假,乌云今天休息,眼泪今天迟到';
-P.wish[7]='海燕你要开心心,海燕呀你要开心,海燕呀天天开心,海燕呀天天快乐,海燕呀天天可爱,海燕呀天天顺利,海燕呀笑口常开,祝你天天都开心,祝你天天笑哈哈,祝你天天心情好,祝你年年有好运,祝你事事都顺心,祝你梦想都成真,祝你烦恼都走开,祝你乌云都散开,祝你好运挡不住,祝你日子甜如蜜,祝你笑口常常开,祝你平安又喜乐,祝你天天都可爱,祝你天天都好看,愿你天天都开心,愿你夜夜好梦来,愿你眼里常有光,愿你心里常有海,愿你像海燕飞翔,愿你海阔又天空,愿你被世界宠爱,愿你一生被宠爱,愿你笑得像花儿,愿你日子甜如蜜,愿你好运追着跑,愿你烦恼绕道走,愿你开心不重样,愿你快乐不打烊,愿你天天笑得甜,愿你夜夜睡得香,愿你岁岁都平安,愿你年年都开心,把烦恼扔进海里,把不开心晒一晒,把快乐装进口袋,把心情放个长假,让海风带走忧愁,让歌声飘到天边,让笑声传得好远,让日子甜到心底,让心情飞上云端,让好运追着你跑,让笑容天天在线,让烦恼统统放假,让乌云变成棉花,让眼泪变成珍珠,让叹息变成泡泡,今天也要开心呀,今天也要笑哈哈,今天也要美美的,今天也要甜甜的,好的事情在路上,好的事情正在来,好运正在向你跑,烦恼见了你就跑,忧愁见你绕道走,开心见了你就来,快乐围着你打转,幸福追着你奔跑,天天都要开心心,天天都要笑哈哈,天天都要甜甜的,天天都要美美的,天天都有好心情,天天都有小确幸,天天都被宠爱着,天天都是好日子,天天都是晴天呀,夜夜都有好梦来,岁岁都有好运气,年年都有大惊喜,一生都被爱包围,一路都有好风景,一路都有人疼爱,一路都有光照着';
-P.call[4]='出来出来,快看快看,你看你看,出来玩呀,快出来呀,跟我走吧,来来来呀,嘿嘿嘿呀,啦啦啦啦,哈哈哈哈,一起玩呀,过来过来,看这里呀,听我唱呀,举个手呀,转个圈圈,比个心呀,出来看海,出来吹风,出来踩浪,出来唱歌,出来跳舞,出来大笑';
-for(const c in P)for(const n in P[c])P[c][n]=P[c][n].split(',').map(s=>s.trim()).filter(s=>syl(s)===+n);
-
-const TITLES=['海燕海燕','天天开心心','海燕你要开心心','带你去看海','海燕小可爱','海燕你好棒','开心心之歌','海燕今天真好看','一起去看海','海燕笑一笑','海燕天天开心','海燕是人间小美好'];
-
-/* ---------- 公版名曲旋律（全部填原创词） ---------- */
-const MELODIES=[
- {name:'小星星',bpm:100,ts:4,chords:'C C F C F C G C',roles:['praise','praise','scene','scene','wish','wish'],ph:[
-  'C4:1 C4:1 G4:1 G4:1 A4:1 A4:1 G4:2','F4:1 F4:1 E4:1 E4:1 D4:1 D4:1 C4:2','G4:1 G4:1 F4:1 F4:1 E4:1 E4:1 D4:2','G4:1 G4:1 F4:1 F4:1 E4:1 E4:1 D4:2','C4:1 C4:1 G4:1 G4:1 A4:1 A4:1 G4:2','F4:1 F4:1 E4:1 E4:1 D4:1 D4:1 C4:2']},
- {name:'两只老虎',bpm:112,ts:4,chords:'C C C C G G C C',roles:['call','call','scene','same','praise','praise','praise','same'],ph:[
-  'C4:1 D4:1 E4:1 C4:1','C4:1 D4:1 E4:1 C4:1','E4:1 F4:1 G4:2','E4:1 F4:1 G4:2','G4:.5 A4:.5 G4:1 F4:1 E4:.5 C4:.5','G4:.5 A4:.5 G4:1 F4:1 E4:.5 C4:.5','C4:1 G4:1 C4:2','C4:1 G4:1 C4:2']},
- {name:'欢乐颂',bpm:104,ts:4,chords:'C G F G C G F G',roles:['praise','scene','praise','wish'],ph:[
-  'E4:1 E4:1 F4:1 G4:1 G4:1 F4:1 E4:1 D4:1','C4:1 C4:1 D4:1 E4:1 E4:1.5 D4:.5 D4:2','E4:1 E4:1 F4:1 G4:1 G4:1 F4:1 E4:1 D4:1','C4:1 C4:1 D4:1 E4:1 D4:1.5 C4:.5 C4:2']},
- {name:'新年好',bpm:108,ts:3,chords:'C C C C C F G G G C C C G C',roles:['call','call','praise','scene','scene','wish'],ph:[
-  'C4:1 C4:1 C4:1 G4:3','E4:1 E4:1 E4:1 C4:3','C4:1 E4:1 G4:1 G4:1 F4:1 E4:1 D4:3','D4:1 E4:1 F4:1 F4:3','E4:1 D4:1 E4:1 C4:3','C4:1 E4:1 D4:1 G4:1 B3:1 D4:1 C4:3']},
- {name:'铃儿响叮当',bpm:120,ts:4,chords:'C C C C F F C G',roles:['scene','same','scene','praise','wish'],ph:[
-  'E4:1 E4:1 E4:2','E4:1 E4:1 E4:2','E4:1 G4:1 C5:1 D5:1 E5:4','F4:1 F4:1 F4:1 F4:1 F4:1 E4:1 E4:2','E4:1 E4:1 D4:1 D4:1 E4:1 D4:1 G4:2']},
- {name:'茉莉花',bpm:84,ts:4,chords:'C F G C F G G C Am C',roles:['praise','same','scene','wish'],ph:[
-  {n:'E4:1 E4:1 G4:1 A4:1 C5:1 C5:1 A4:1 G4:1 A4:1 G4:3',syl:9},{n:'E4:1 E4:1 G4:1 A4:1 C5:1 C5:1 A4:1 G4:1 A4:1 G4:3',syl:9},{n:'G4:.5 G4:.5 G4:1 E4:1 G4:1 A4:1 A4:1 G4:2',syl:7},{n:'E4:1 D4:.5 E4:.5 G4:1 E4:.5 D4:.5 C4:.5 C4:.5 D4:1 C4:2',syl:7}]},
- {name:'玛丽有只小羊羔',bpm:112,ts:4,chords:'C C G C C C G C',roles:['praise','scene','same','praise','wish'],ph:[
-  'E4:1 D4:1 C4:1 D4:1 E4:1 E4:1 E4:2','D4:1 D4:1 D4:2','E4:1 G4:1 G4:2','E4:1 D4:1 C4:1 D4:1 E4:1 E4:1 E4:1 E4:1','D4:1 D4:1 E4:1 D4:1 C4:4']},
- {name:'伦敦桥',bpm:116,ts:4,chords:'C C G G C C G C',roles:['scene','scene','same','praise','wish'],ph:[
-  'G4:1 A4:1 G4:1 F4:1 E4:1 F4:1 G4:2','D4:1 E4:1 F4:2','E4:1 F4:1 G4:2','G4:1 A4:1 G4:1 F4:1 E4:1 F4:1 G4:2','D4:1 G4:1 E4:1 C4:4']}
+/* ---------- 歌词素材 ---------- */
+const STYLES=[
+ {n:'温暖民谣',bpm:96,wave:'triangle',hat:.08,kick:0,vib:0,pat:[[1,0,0,1,1,0,1,0],[1,0,1,0,1,0,0,1]]},
+ {n:'欢快儿歌',bpm:124,wave:'triangle',hat:.15,kick:.5,vib:0,pat:[[1,0,1,0,1,0,1,1],[1,1,0,1,1,0,1,0]]},
+ {n:'轻松说唱',bpm:104,wave:'square',hat:.22,kick:.9,vib:0,pat:[[1,1,0,1,1,1,0,1],[1,0,1,1,0,1,1,0]]},
+ {n:'热血摇滚',bpm:132,wave:'sawtooth',hat:.18,kick:1,vib:0,pat:[[1,0,1,0,1,0,1,0],[1,1,1,0,1,1,1,0]]},
+ {n:'东北小调',bpm:100,wave:'sine',hat:.06,kick:0,vib:5,pat:[[1,0,0,1,1,0,1,0],[1,0,1,0,0,1,1,0]]},
+ {n:'古风戏腔',bpm:90,wave:'sine',hat:.05,kick:0,vib:9,pat:[[1,0,0,1,0,0,1,0],[1,0,1,0,0,1,0,1]]}
 ];
-const HOOK={name:'海燕海燕',ts:4,chords:'C F G C C F G C',ph:[
- {n:'C4:1 D4:1 E4:1 G4:1',t:'海燕海燕',join:1},{n:'A4:.5 A4:.5 G4:1 G4:1',role:'call'},
- {n:'C4:1 D4:1 E4:1 G4:1',t:'海燕海燕',join:1},{n:'A4:.5 A4:.5 G4:1 E4:.5 D4:.5 C4:1',role:'scene'},
- {n:'C4:1 D4:1 E4:.5 E4:.5 G4:2',t:'海燕呀海燕',join:1},{n:'A4:.5 A4:.5 G4:1 E4:.5 D4:.5 C4:1',role:'praise'},
- {n:'C4:1 D4:1 E4:.5 E4:.5 G4:2',t:'海燕呀海燕',join:1},{n:'A4:.5 A4:.5 G4:1 A4:.5 G4:.5 C4:1',role:'wish'}]};
-const OUTROS=[
- {t:'海燕呀 天天开心心',n:'C4:1 D4:1 E4:2 G4:1 A4:1 G4:1 E4:1 C4:4',syl:8},
- {t:'海燕你要开心心',n:'C4:1 D4:1 E4:1 G4:1 A4:1 G4:1 C4:4',syl:7},
- {t:'海燕天天开心',n:'C4:1 D4:1 E4:1 G4:1 A4:1 C4:4',syl:6}];
-const ARR=[
- {n:'清新民谣',wave:'triangle',hat:.07,hatMode:'off',kick:0,lp:5000,tempo:1},
- {n:'欢快儿歌',wave:'triangle',hat:.12,hatMode:'8',kick:.5,lp:5000,tempo:1.08},
- {n:'活力摇滚',wave:'sawtooth',hat:.16,hatMode:'8',kick:.9,lp:2200,tempo:1.1},
- {n:'梦幻电音',wave:'square',hat:.1,hatMode:'off',kick:.6,lp:2600,tempo:.97}];
-const PC={C:0,D:2,E:4,F:5,G:7,A:9,B:11}, ROOT={C:48,D:50,E:52,F:53,G:55,A:45,B:47,Am:45,Dm:50,Em:52};
-function parseNotes(s){return s.trim().split(/\s+/).map(tok=>{const m=tok.match(/^([A-G])(#?)(-?\d):([\d.]+)$/);return {midi:12*(+m[3]+1)+PC[m[1]]+(m[2]?1:0),beats:+m[4]}})}
+const TITLES=['海燕今天不上班','牛儿踏燕飞','长点心的海燕','燕往高处飞','海燕呐，长点心','今天牛气冲天','槐花与海燕','一只叫海燕的牛','燕归来','海燕与汪','春末的海燕','牛角顶开乌云','腊月廿八的狗','牛狗二人转','海燕飞过油菜花'];
+const A=[
+ ['有个姑娘叫海燕','属牛偏又爱阳光','春夏之交生的她','笑起来像朵海棠'],
+ ['海燕生在立夏前','麦子青青槐花飘','属牛的人不发愁','一甩尾巴烦恼跑'],
+ ['一头小牛不耕田','不耕园来不耕山','春夏之交风正软','吹得海燕心里甜'],
+ ['海燕呐，你可长点心','心要长在春风里','春夏之交花开好','专门为你开一夏'],
+ ['别人属牛爱发倔','你的牛角往上翘','顶开乌云放晴日','心情立马就变好'],
+ ['春夏之交生海燕','带着蔷薇带着雨','雨停了就有彩虹','挂在你酒窝里'],
+ ['属牛的姑娘不愁','愁也只愁三分钟','剩下五十七分钟','拿来开心够不够'],
+ ['立夏的风穿花园','吹到海燕窗前边','说声姑娘别皱眉','你一皱眉花都蔫'],
+ ['海燕本是天上鸟','落地做人也有恼','恼过了就抬头看','烦恼过后是天晴'],
+ ['春夏之交生的娃','属相是牛不属马','牛有牛的小倔强','开心起来顶呱呱'],
+ ['别人家的海燕忙','迎着暴风雨飞翔','你这只海燕不一样','专挑好天气晒太阳']
+];
+const B=[
+ ['我属狗来你属牛','牛狗相遇成朋友','腊月廿八我出生','一落地就闻见肉'],
+ ['我属狗来你属牛','你的烦恼我来扛','腊月廿八生的我','生来就会汪汪汪'],
+ ['我生在腊月廿八','窗外飘雪屋里暖','属狗的人最忠诚','你不开心我不安'],
+ ['属狗的罗由来报到','摇着尾巴不吵闹','你若累了靠一靠','我的肩膀借你靠'],
+ ['属狗的生在腊月廿八','离过年只差两天啦','带着一身烟火气','来给海燕送朵花'],
+ ['腊月廿八雪轻轻','属狗的我来点灯','灯一亮你就看清','开心原来是这形状'],
+ ['你是海燕我是狗','天上地下一起走','你飞累了落我背','我驮着你到处遛'],
+ ['属牛的你别委屈','属狗的我在这里','汪汪两声烦恼跑','剩下全是好运气']
+];
+const C=[
+ ['海燕呐，长点心吧','心要往亮处瞧','今天的日子多好','值得你咧嘴笑一笑'],
+ ['海燕飞，牛儿壮','春夏之交有阳光','不管今天啥气象','你是自己的太阳'],
+ ['嘿海燕，别心烦','烦恼只有指甲盖那么点','把它弹到天边去','剩下全是好时间'],
+ ['嗨海燕，笑一个嘛','笑得像朵槐花','心情不好算个啥','有我陪你一起耍'],
+ ['海燕呐，别发愁','愁是一头小兽','你属牛你怕它吗','一角把它顶出门外头'],
+ ['海燕飞，牛儿行','春夏之交风轻轻','唱完这首小曲儿','心情立马就放晴'],
+ ['一二三四五六七','今天心情要变好','牛角顶开小乌云','阳光哗啦啦往下掉'],
+ ['让暴风雨来得更猛烈些吧','那是别人家的海燕','你这只海燕不一样','专挑好天气飞翔']
+];
+const OUTRO=['——罗由来，唱给胡海燕','——属狗的，唱给属牛的','——腊月廿八的雪，唱给春夏之交的风','——牛年牛月牛日都要开心','——今天也要牛气冲天呀'];
 
 let song=null;
 function makeSong(){
-  const rnd=mulberry32(hash(dstr+'#'+extra)), pick=a=>a[Math.floor(rnd()*a.length)];
-  const used=new Set();
-  function line(cat,n){ const pool=P[cat][n]||[]; let c=pool.filter(x=>!used.has(x)); if(!c.length)c=pool; if(!c.length){ c=[]; for(const k in P)for(const m in P[k])if(+m===n)c=c.concat(P[k][m]); } const s=pick(c); used.add(s); return s; }
-  const mel=pick(MELODIES), arr=pick(ARR), shift=pick([0,2,-2,5]);
-  const notes=[], bass=[], lines=[]; let pos=0;
-  function build(sec,kind,roles){
-    const objs=sec.ph.map(p=>typeof p==='string'?{n:p}:p); const ts=sec.ts||4;
-    const nsArr=objs.map(o=>parseNotes(o.n)); const texts=[];
-    objs.forEach((o,i)=>{ const n=o.syl||nsArr[i].length; const role=o.role||(roles?roles[i]:null); texts.push(o.t?o.t:(role==='same'?texts[i-1]:line(role||'praise',n))); });
-    let secStart=pos;
-    nsArr.forEach((ns,i)=>{
-      const o=objs[i]; const prevJoin=i>0&&objs[i-1].join;
-      if(o.join){ lines.push({t:texts[i]+' ~ '+texts[i+1],start:pos,kind}); }
-      else if(!prevJoin){ lines.push({t:texts[i],start:pos,kind}); }
-      let nb=0; ns.forEach(nt=>{ notes.push({b:pos+nb,midi:nt.midi+12+shift,dur:nt.beats}); nb+=nt.beats; }); pos+=nb;
-    });
-    const ch=sec.chords.split(' '); let ci=0;
-    for(let b=secStart;b<pos-1e-6;b+=ts){ const root=ROOT[ch[ci%ch.length]]+shift; const len=Math.min(ts,pos-b);
-      if(ts===3){ bass.push({b,midi:root,dur:1,v:.34}); if(len>1)bass.push({b:b+1,midi:root+7,dur:1,v:.16}); if(len>2)bass.push({b:b+2,midi:root+7,dur:1,v:.16}); }
-      else { bass.push({b,midi:root,dur:Math.min(2,len),v:.34}); if(len>2)bass.push({b:b+2,midi:root+7,dur:len-2,v:.2}); }
-      ci++; }
-  }
-  build(HOOK,'hook'); build(mel,'verse',mel.roles); build(HOOK,'hook'); build(mel,'verse',mel.roles); build({ph:[pick(OUTROS)],chords:'C',ts:4},'outro');
-  song={title:pick(TITLES),mel,arr,shift,notes,bass,lines,total:pos,beatSec:60/(mel.bpm*arr.tempo),ts:mel.ts};
+  const rnd=mulberry32(hash(dstr+'#'+extra));
+  const pick=a=>a[Math.floor(rnd()*a.length)];
+  const st=pick(STYLES);
+  const lines=[];
+  pick(A).forEach(l=>lines.push({t:l,s:0}));
+  pick(C).forEach(l=>lines.push({t:l,s:1}));
+  pick(B).forEach(l=>lines.push({t:l,s:0}));
+  pick(C).forEach(l=>lines.push({t:l,s:1}));
+  lines.push({t:pick(OUTRO),s:2});
+  song={style:st,title:pick(TITLES),lines,rnd};
   document.getElementById('title').textContent='《'+song.title+'》';
-  document.getElementById('style').textContent=mel.name+' · '+arr.n+'版';
+  document.getElementById('style').textContent=st.n+' · '+st.bpm+' BPM';
+  buildMusic();
 }
 
 /* ---------- 音乐合成 ---------- */
+const SCALE=[0,2,4,7,9,12,14,16];
 let ac=null,master=null,noiseBuf=null,t0=0,playing=false;
 function ctx(){ if(!ac){ ac=new (window.AudioContext||window.webkitAudioContext)(); master=ac.createGain(); master.gain.value=.6;
   const comp=ac.createDynamicsCompressor(); master.connect(comp); comp.connect(ac.destination);
   const len=Math.floor(ac.sampleRate*.3),b=ac.createBuffer(1,len,ac.sampleRate),d=b.getChannelData(0); for(let i=0;i<len;i++)d[i]=Math.random()*2-1; noiseBuf=b; }
   if(ac.state==='suspended')ac.resume(); return ac; }
+let notes=[];
+function buildMusic(){
+  const st=song.style,rnd=song.rnd,beat=60/st.bpm,bar=4*beat;
+  const roots=[0,7,9,5];
+  notes=[];
+  let deg=2+Math.floor(rnd()*3);
+  const N=song.lines.length;
+  for(let b=0;b<N;b++){
+    const chord=roots[b%4], pat=st.pat[Math.floor(rnd()*st.pat.length)], last=(b===N-1);
+    const chordTones=[0,2,4].map(x=>(x+(chord===7?3:chord===9?5:chord===5?1:0))%5);
+    for(let i=0;i<8;i++){
+      if(!pat[i])continue; if(last&&i>=3)continue; if(i>=6&&rnd()<.5)continue;
+      const onBeat=i%2===0;
+      if(onBeat){ if(rnd()<.6){ deg=chordTones[Math.floor(rnd()*3)]+(deg>5?5:0);} else deg+=Math.floor(rnd()*3)-1; }
+      else deg+=Math.floor(rnd()*3)-1;
+      if(deg<0)deg=1; if(deg>7)deg=6;
+      notes.push({t:b*bar+i*beat/2,midi:72+SCALE[deg],dur:(i===4?beat*1.2:beat*.45),v:i%4===0?1:.8});
+    }
+  }
+  for(let b=0;b<N;b++){ const chord=roots[b%4]; const r=(st.kick>=.5)?[0,1,2,3]:[0,2];
+    r.forEach(i=>notes.push({t:b*bar+i*beat,midi:48+chord,dur:beat*.9,bass:1})); }
+  song.beat=beat; song.bar=bar; song.total=N*bar+beat;
+}
 function midiF(m){return 440*Math.pow(2,(m-69)/12)}
-function tone(c,dest,type,midi,t,dur,v){ const o=c.createOscillator(),g=c.createGain(); o.type=type; o.frequency.value=midiF(midi);
-  g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(v,t+.015); g.gain.exponentialRampToValueAtTime(v*.5,t+.1); g.gain.setValueAtTime(v*.5,t+dur*.8); g.gain.linearRampToValueAtTime(0,t+dur);
-  o.connect(g); g.connect(dest); o.start(t); o.stop(t+dur+.05); }
 function play(){
-  const c=ctx(),st=song.arr,bs=song.beatSec; const t=c.currentTime+.15; t0=t; const endT=t+song.total*bs;
-  const lp=c.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=st.lp; lp.connect(master);
-  song.notes.forEach(n=>{ const at=t+n.b*bs, d=Math.max(.12,n.dur*bs*.95); tone(c,lp,st.wave,n.midi,at,d,.2); tone(c,master,'sine',n.midi-12,at,d,.07); });
-  song.bass.forEach(n=>tone(c,master,'sine',n.midi,t+n.b*bs,n.dur*bs*.9,n.v));
-  const beats=Math.floor(song.total);
-  for(let i=0;i<beats;i++){ const bt=t+i*bs; const barPos=i%song.ts;
-    if(st.kick&&barPos===0){ const o=c.createOscillator(),g=c.createGain(); o.frequency.setValueAtTime(150,bt); o.frequency.exponentialRampToValueAtTime(45,bt+.12); g.gain.setValueAtTime(st.kick*.55,bt); g.gain.exponentialRampToValueAtTime(.001,bt+.18); o.connect(g); g.connect(master); o.start(bt); o.stop(bt+.2); }
-    if(st.kick>=.9&&song.ts===4&&i%2===1){ const o=c.createOscillator(),g=c.createGain(); o.frequency.setValueAtTime(150,bt); o.frequency.exponentialRampToValueAtTime(45,bt+.1); g.gain.setValueAtTime(st.kick*.35,bt); g.gain.exponentialRampToValueAtTime(.001,bt+.15); o.connect(g); g.connect(master); o.start(bt); o.stop(bt+.2); }
-    const hats=st.hatMode==='8'?[0,.5]:[.5];
-    hats.forEach(h=>{ if(!st.hat)return; const ht=bt+h*bs; const s=c.createBufferSource(); s.buffer=noiseBuf; const bp=c.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=7000; const g=c.createGain(); g.gain.setValueAtTime(st.hat,ht); g.gain.exponentialRampToValueAtTime(.001,ht+.06); s.connect(bp); bp.connect(g); g.connect(master); s.start(ht); s.stop(ht+.08); });
+  const c=ctx(),st=song.style;
+  const t=c.currentTime+.15; t0=t; const endT=t+song.total;
+  const lp=c.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=st.wave==='sawtooth'?1800:st.wave==='square'?2500:6000; lp.connect(master);
+  let lfo=null,lg=null; if(st.vib){lfo=c.createOscillator(); lg=c.createGain(); lfo.frequency.value=5.5; lg.gain.value=st.vib; lfo.connect(lg); lfo.start(t); lfo.stop(endT+1);}
+  notes.forEach(n=>{
+    const o=c.createOscillator(),g=c.createGain(); o.type=n.bass?'sine':st.wave; o.frequency.setValueAtTime(midiF(n.midi),t+n.t);
+    if(lfo&&!n.bass)lg.connect(o.frequency);
+    const v=n.bass?.35:(n.v||.8)*.22, d=n.dur;
+    g.gain.setValueAtTime(0,t+n.t); g.gain.linearRampToValueAtTime(v,t+n.t+.02); g.gain.exponentialRampToValueAtTime(v*.35,t+n.t+.12); g.gain.setValueAtTime(v*.35,t+n.t+d); g.gain.linearRampToValueAtTime(0,t+n.t+d+.08);
+    o.connect(g); g.connect(n.bass?master:lp); o.start(t+n.t); o.stop(t+n.t+d+.1);
+  });
+  const beats=Math.floor(song.total/song.beat);
+  for(let i=0;i<beats;i++){
+    const bt=t+i*song.beat;
+    if(st.hat&&(i%2===1||st.n.indexOf('说唱')>=0)){ const s=c.createBufferSource(); s.buffer=noiseBuf; const bp=c.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=7000; const g2=c.createGain(); g2.gain.setValueAtTime(st.hat,bt); g2.gain.exponentialRampToValueAtTime(.001,bt+.06); s.connect(bp); bp.connect(g2); g2.connect(master); s.start(bt); s.stop(bt+.08); }
+    if(st.kick&&(i%2===0)){ const o=c.createOscillator(),g2=c.createGain(); o.frequency.setValueAtTime(150,bt); o.frequency.exponentialRampToValueAtTime(45,bt+.12); g2.gain.setValueAtTime(st.kick*.6,bt); g2.gain.exponentialRampToValueAtTime(.001,bt+.18); o.connect(g2); g2.connect(master); o.start(bt); o.stop(bt+.2); }
   }
   playing=true; playBtn.textContent='⏸ 暂停';
 }
@@ -184,17 +180,16 @@ function stop(){ if(ac){ try{ac.close()}catch(e){} ac=null; } playing=false; }
 const playBtn=document.getElementById('play');
 playBtn.addEventListener('click',()=>{ if(playing){ stop(); playBtn.textContent='▶ 继续唱'; } else play(); });
 document.getElementById('another').addEventListener('click',()=>{ stop(); extra++; localStorage.setItem('hy_extra',extra); makeSong(); playBtn.textContent='▶ 点开听歌'; toast('换了一首：《'+song.title+'》'); });
-document.getElementById('share').addEventListener('click',async()=>{ const u=location.origin+location.pathname; try{ if(navigator.share){ await navigator.share({title:'海燕歌',text:'海燕天天开心',url:u}); return;} await navigator.clipboard.writeText(u); toast('链接已复制，发给她吧'); }catch(e){ toast('复制失败，长按地址栏复制'); } });
+document.getElementById('share').addEventListener('click',async()=>{ const u=location.origin+location.pathname; try{ if(navigator.share){ await navigator.share({title:'海燕歌',text:'今天也要开心呀',url:u}); return;} await navigator.clipboard.writeText(u); toast('链接已复制，发给她吧'); }catch(e){ toast('复制失败，长按地址栏复制'); } });
 function toast(s){ const el=document.getElementById('toast'); el.textContent=s; el.classList.add('on'); clearTimeout(el._t); el._t=setTimeout(()=>el.classList.remove('on'),1800); }
 const lineEl=document.getElementById('line'),subEl=document.getElementById('sub');
-const IDLE1='海燕海燕~ 天天开心心~', IDLE2='点「听歌」，两个小人给你唱';
 let curIdx=-1;
 function updLyrics(){
-  if(!playing){ if(curIdx!==-1){curIdx=-1; lineEl.className=''; lineEl.textContent=IDLE1; subEl.textContent=IDLE2; } return; }
-  const cb=(ac.currentTime-t0)/song.beatSec, L=song.lines; let i=-1;
-  for(let k=0;k<L.length;k++){ if(L[k].start<=cb+0.05)i=k; else break; }
-  if(i!==curIdx){ curIdx=i; const l=L[i]; lineEl.className='cur'; lineEl.textContent=l.t; const nx=L[i+1]; subEl.innerHTML=(l.kind==='hook'?'♪ 一起唱 · ':l.kind==='outro'?'♪ ':'')+(nx?'下一句：<b>'+nx.t+'</b>':''); }
-  if(cb>song.total+.5){ playing=false; playBtn.textContent='▶ 再听一遍'; }
+  if(!playing){ if(curIdx!==-1){curIdx=-1; lineEl.className=''; lineEl.textContent='今天也要开心呀，海燕'; subEl.textContent='点「听歌」，牛儿和狗狗给你唱'; } return; }
+  const tt=ac.currentTime-t0, b=Math.max(0,Math.floor(tt/song.bar)), n=song.lines.length;
+  const i=Math.min(n-1,b);
+  if(i!==curIdx){ curIdx=i; lineEl.className='cur'; lineEl.textContent=song.lines[i].t; subEl.textContent=song.lines[i].s===1?'♪ 副歌 · 一起摇':song.lines[i].s===2?'':'♪ 主歌'; }
+  if(tt>song.total+.3){ playing=false; playBtn.textContent='▶ 再听一遍'; }
 }
 
 /* ---------- 粒子人形 ---------- */
@@ -240,10 +235,10 @@ function build(){
   const S=H0, step=Math.max(4,Math.round(S/75));
   const off=document.createElement('canvas'); off.width=Math.ceil(S*1.6); off.height=Math.ceil(S*1.6); const oc=off.getContext('2d',{willReadFrequently:true});
   figures.forEach(f=>{
-    const Pp=f.draw(oc,S);
-    Object.keys(Pp).forEach(k=>{
+    const P=f.draw(oc,S);
+    Object.keys(P).forEach(k=>{
       oc.setTransform(1,0,0,1,0,0); oc.clearRect(0,0,off.width,off.height);
-      oc.save(); oc.translate(S*.8,S*1.5); Pp[k][0](); oc.restore();
+      oc.save(); oc.translate(S*.8,S*1.5); P[k][0](); oc.restore();
       const img=oc.getImageData(0,0,off.width,off.height).data;
       const pv=f.piv[k];
       for(let y=0;y<off.height;y+=step)for(let x=0;x<off.width;x+=step){
@@ -254,14 +249,14 @@ function build(){
   });
   namesY=baseY+12;
   const nm=document.getElementById('names'); nm.innerHTML='';
-  figures.forEach((f,i)=>{ const s=document.createElement('span'); s.style.left=f.cx+'px'; s.style.top=namesY+'px'; s.textContent=i?'罗由来':'海燕'; nm.appendChild(s); });
+  figures.forEach((f,i)=>{ const s=document.createElement('span'); s.style.left=f.cx+'px'; s.style.top=namesY+'px'; s.textContent=i?'由来 · 属狗 🐕':'海燕 · 属牛 🐂'; nm.appendChild(s); });
 }
 let lastT=performance.now();
 function frame(t){
   requestAnimationFrame(frame);
   const dt=Math.min(.05,(t-lastT)/1000); lastT=t; const ts=t/1000;
   let beat=0,e=0,chorus=false;
-  if(playing&&ac){ let st=ac.currentTime-t0; if(st<0)st=0; beat=st/song.beatSec; e=Math.max(0,1-(beat%1)/.6); chorus=curIdx>=0&&song.lines[curIdx]&&song.lines[curIdx].kind==='hook'; }
+  if(playing&&ac){ let st=ac.currentTime-t0; if(st<0)st=0; beat=st/song.beat; e=Math.max(0,1-(beat%1)/.6); const bi=Math.floor(st/song.bar); chorus=song.lines[bi]&&song.lines[bi].s===1; }
   else { beat=ts*.9; e=.25; }
   const amp=playing?1:.35;
   const gr=g.createLinearGradient(0,0,0,H); gr.addColorStop(0,'#0d1230'); gr.addColorStop(1,'#241040'); g.fillStyle=gr; g.fillRect(0,0,W,H);
@@ -283,7 +278,7 @@ function frame(t){
     if(ang){ const ca=Math.cos(ang),sa=Math.sin(ang); const nx=lx*ca-ly*sa,ny=lx*sa+ly*ca; lx=nx; ly=ny; }
     lx+=p.piv[0]; ly+=p.piv[1];
     let tx=p.cx+(lx*cs-ly*sn)*H0, ty=p.baseY+bob+(lx*sn+ly*cs)*H0;
-    const j=playing?e*A1*3:1.2; tx+=Math.sin(ts*4+p.ph)*j; ty+=Math.cos(ts*3.3+p.ph)*j;
+    const j=playing?e*A1*4:1.2; tx+=Math.sin(ts*4+p.ph)*j; ty+=Math.cos(ts*3.3+p.ph)*j;
     if(p.x===undefined){p.x=tx;p.y=ty;p.vx=0;p.vy=0;}
     p.vx+=(tx-p.x)*.08; p.vy+=(ty-p.y)*.08; p.vx*=.82; p.vy*=.82; p.x+=p.vx; p.y+=p.vy;
     g.fillStyle=p.col; const sz=2.6+p.r*1.4; g.fillRect(p.x-sz/2,p.y-sz/2,sz,sz);
@@ -297,8 +292,8 @@ function frame(t){
 }
 addEventListener('resize',()=>{build();});
 makeSong(); build(); requestAnimationFrame(frame);
-updLyrics(); lineEl.textContent=IDLE1; subEl.textContent=IDLE2;
-window.__VER=__VER; window.__getSong=()=>song; window.__parts=parts; window.__P=P; window.__make=makeSong; window.__setExtra=v=>{extra=v};
+updLyrics(); lineEl.textContent='今天也要开心呀，海燕'; subEl.textContent='点「听歌」，牛儿和狗狗给你唱';
+window.__VER=__VER; window.__song=song; window.__parts=parts;
 })();
 </script>
 </body>
